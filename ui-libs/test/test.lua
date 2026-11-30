@@ -1165,8 +1165,11 @@ local function buildDashboardShell(Settings)
 	Elements.Parent = content
 	Elements.Position = UDim2.fromOffset(18, 12)
 	Elements.Size = UDim2.new(1, -36, 1, -24)
+	Elements.AnchorPoint = Vector2.new(0, 0)
 	Elements.BackgroundTransparency = 1
 	Elements.ClipsDescendants = true
+	Elements.ZIndex = content.ZIndex + 1
+	content.ClipsDescendants = true
 	if Main:FindFirstChild('Search') then Main.Search.Visible = false end
 
 	-- Replace the old horizontal tab layout with a vertical navigation list.
@@ -2566,6 +2569,11 @@ function RayfieldLibrary:CreateWindow(Settings)
 		local TabPage = Elements.Template:Clone()
 		TabPage.Name = Name
 		TabPage.Visible = true
+		TabPage.AnchorPoint = Vector2.new(0, 0)
+		TabPage.Position = UDim2.fromOffset(0, 0)
+		TabPage.Size = UDim2.new(1, 0, 1, 0)
+		TabPage.ClipsDescendants = true
+		TabPage.BackgroundTransparency = 1
 
 		TabPage.LayoutOrder = Ext and 10000 or #Elements:GetChildren()
 
@@ -2583,9 +2591,13 @@ function RayfieldLibrary:CreateWindow(Settings)
 		cardGrid.CellPadding = UDim2.fromOffset(12, 12)
 		local function updateCardColumns()
 			local width = TabPage.AbsoluteSize.X
-			local columns = width < 560 and 1 or (width < 900 and 2 or 4)
-			cardGrid.CellSize = UDim2.new(1 / columns, -((columns - 1) * 12 / columns) - 2, 0, 132)
+			if width <= 0 then return end
+			local columns = width < 420 and 1 or (width < 760 and 2 or 4)
+			local horizontalGap = 12
+			cardGrid.CellSize = UDim2.new(1 / columns, -((columns - 1) * horizontalGap / columns) - 2, 0, 132)
 		end
+		cardGrid.FillDirection = Enum.FillDirection.Horizontal
+		cardGrid.FillDirectionMaxCells = 4
 		updateCardColumns()
 		TabPage:GetPropertyChangedSignal('AbsoluteSize'):Connect(updateCardColumns)
 		cardGrid.Parent = TabPage
@@ -2606,6 +2618,8 @@ function RayfieldLibrary:CreateWindow(Settings)
 		end
 
 		TabPage.Parent = Elements
+		TabPage.Position = UDim2.fromOffset(0, 0)
+		TabPage.Size = UDim2.new(1, 0, 1, 0)
 		if not FirstTab and not Ext then
 			Elements.UIPageLayout.Animated = false
 			Elements.UIPageLayout:JumpTo(TabPage)
