@@ -1158,7 +1158,9 @@ local function buildDashboardShell(Settings)
 	if Topbar:FindFirstChild('Divider') then Topbar.Divider.Visible = false end
 
 	TabList.Parent = sidebar
+	TabList.AnchorPoint = Vector2.new(0, 0)
 	TabList.Position = UDim2.fromOffset(12, 94)
+	TabList.ZIndex = 10
 	TabList.Size = UDim2.new(1, -24, 1, -186)
 	TabList.BackgroundTransparency = 1
 	TabList.ClipsDescendants = true
@@ -2537,6 +2539,9 @@ function RayfieldLibrary:CreateWindow(Settings)
 		TabButton.Name = Name
 		TabButton.Title.Text = Name
 		TabButton.Parent = TabList
+		TabButton.AnchorPoint = Vector2.new(0, 0)
+		TabButton.Position = UDim2.fromOffset(0, 0)
+		TabButton.ZIndex = 20
 		TabButton.Title.TextWrapped = false
 		TabButton.Size = UDim2.new(1, 0, 0, 38)
 		TabButton.BackgroundColor3 = Color3.fromRGB(43, 41, 49)
@@ -2585,32 +2590,39 @@ function RayfieldLibrary:CreateWindow(Settings)
 			end
 		end
 
-		local cardGrid = Instance.new('UIGridLayout')
-		cardGrid.Name = 'DashboardCardGrid'
-		cardGrid.SortOrder = Enum.SortOrder.LayoutOrder
-		cardGrid.CellPadding = UDim2.fromOffset(12, 12)
-		local function updateCardColumns()
-			local width = TabPage.AbsoluteSize.X
-			if width <= 0 then return end
-			local columns = width < 420 and 1 or (width < 760 and 2 or 4)
-			local horizontalGap = 12
-			cardGrid.CellSize = UDim2.new(1 / columns, -((columns - 1) * horizontalGap / columns) - 2, 0, 132)
+		-- Keep Rayfield's element hierarchy together: section titles and their controls
+		-- must not be split into separate grid cells.
+		local cardList = Instance.new('UIListLayout')
+		cardList.Name = 'DashboardElementLayout'
+		cardList.FillDirection = Enum.FillDirection.Vertical
+		cardList.SortOrder = Enum.SortOrder.LayoutOrder
+		cardList.Padding = UDim.new(0, 12)
+		cardList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+		cardList.Parent = TabPage
+
+		local function styleDashboardElement(element)
+			if not element:IsA('Frame') or element.Name == 'Placeholder' then return end
+			-- Preserve template sizing and internal children; only apply the dashboard surface.
+			if element.Name ~= 'SectionSpacing' and element.Name ~= 'Divider' and element.Name ~= 'SectionTitle' then
+				element.BackgroundColor3 = Color3.fromRGB(38, 37, 43)
+				element.BackgroundTransparency = 0
+				if not element:FindFirstChildOfClass('UICorner') then
+					local c = Instance.new('UICorner')
+					c.CornerRadius = UDim.new(0, 10)
+					c.Parent = element
+				end
+				local outline = element:FindFirstChildOfClass('UIStroke')
+				if outline then
+					outline.Color = Color3.fromRGB(59, 57, 66)
+					outline.Transparency = 0.2
+				end
+			end
 		end
-		cardGrid.FillDirection = Enum.FillDirection.Horizontal
-		cardGrid.FillDirectionMaxCells = 4
-		updateCardColumns()
-		TabPage:GetPropertyChangedSignal('AbsoluteSize'):Connect(updateCardColumns)
-		cardGrid.Parent = TabPage
-		local function styleDashboardCard(card)
-			if not card:IsA('Frame') or card.Name == 'Placeholder' then return end
-			card.BackgroundColor3 = Color3.fromRGB(38, 37, 43)
-			card.BackgroundTransparency = 0
-			if not card:FindFirstChildOfClass('UICorner') then local c = Instance.new('UICorner'); c.CornerRadius = UDim.new(0, 10); c.Parent = card end
-			local outline = card:FindFirstChildOfClass('UIStroke')
-			if outline then outline.Color = Color3.fromRGB(59, 57, 66); outline.Transparency = 0.15 end
-		end
-		for _, child in ipairs(TabPage:GetChildren()) do styleDashboardCard(child) end
-		TabPage.ChildAdded:Connect(function(child) task.defer(styleDashboardCard, child) end)
+		for _, child in ipairs(TabPage:GetChildren()) do styleDashboardElement(child) end
+		TabPage.ChildAdded:Connect(function(child)
+			if child ~= cardList then task.defer(styleDashboardElement, child) end
+		end)
+
 		if TabPage:IsA('ScrollingFrame') then
 			TabPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
 			TabPage.CanvasSize = UDim2.new(0, 0, 0, 0)
