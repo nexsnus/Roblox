@@ -1158,8 +1158,8 @@ local function buildDashboardShell(Settings)
 	if Topbar:FindFirstChild('Divider') then Topbar.Divider.Visible = false end
 
 	TabList.Parent = sidebar
-	TabList.Position = UDim2.fromOffset(12, 72)
-	TabList.Size = UDim2.new(1, -24, 1, -164)
+	TabList.Position = UDim2.fromOffset(12, 94)
+	TabList.Size = UDim2.new(1, -24, 1, -186)
 	TabList.BackgroundTransparency = 1
 	TabList.ClipsDescendants = true
 	Elements.Parent = content
@@ -1218,11 +1218,66 @@ local function buildDashboardShell(Settings)
 	accountHandle.TextTruncate = Enum.TextTruncate.AtEnd
 	accountHandle.Parent = account
 
+	-- macOS-style window controls (functional, not just decoration).
+	local traffic = Instance.new('Frame')
+	traffic.Name = 'MacWindowControls'
+	traffic.BackgroundTransparency = 1
+	traffic.Position = UDim2.fromOffset(12, 12)
+	traffic.Size = UDim2.fromOffset(58, 16)
+	traffic.ZIndex = 50
+	traffic.Parent = Main
+	local originalSize = Main.Size
+	local minimized = false
+	local maximized = false
+	local colors = {
+		{Color3.fromRGB(255, 95, 86), 'Close'},
+		{Color3.fromRGB(255, 189, 46), 'Minimize'},
+		{Color3.fromRGB(39, 201, 63), 'Maximize'},
+	}
+	for i, item in ipairs(colors) do
+		local dot = Instance.new('TextButton')
+		dot.Name = item[2] .. 'Button'
+		dot.Text = ''
+		dot.AutoButtonColor = true
+		dot.Size = UDim2.fromOffset(13, 13)
+		dot.Position = UDim2.fromOffset((i - 1) * 19, 1)
+		dot.BackgroundColor3 = item[1]
+		dot.BorderSizePixel = 0
+		dot.ZIndex = 51
+		dot.Parent = traffic
+		local round = Instance.new('UICorner')
+		round.CornerRadius = UDim.new(1, 0)
+		round.Parent = dot
+		dot.MouseButton1Click:Connect(function()
+			if item[2] == 'Close' then
+				Main.Visible = false
+			elseif item[2] == 'Minimize' then
+				minimized = not minimized
+				if minimized then
+					Main.Size = UDim2.fromOffset(math.min(windowWidth, 520), 58)
+				else
+					Main.Size = maximized and UDim2.fromScale(1, 1) or originalSize
+				end
+				if sidebar then sidebar.Visible = not minimized end
+				if header then header.Visible = not minimized end
+				if content then content.Visible = not minimized end
+			elseif item[2] == 'Maximize' then
+				maximized = not maximized
+				minimized = false
+				Main.Size = maximized and UDim2.new(1, -24, 1, -24) or originalSize
+				Main.Position = UDim2.fromScale(0.5, 0.5)
+				if sidebar then sidebar.Visible = true end
+				if header then header.Visible = true end
+				if content then content.Visible = true end
+			end
+		end)
+	end
+
 	-- Sidebar title and small category caption.
 	local brand = Instance.new('TextLabel')
 	brand.Name = 'DashboardBrand'
 	brand.BackgroundTransparency = 1
-	brand.Position = UDim2.fromOffset(18, 18)
+	brand.Position = UDim2.fromOffset(18, 42)
 	brand.Size = UDim2.new(1, -36, 0, 24)
 	brand.Font = Enum.Font.GothamBold
 	brand.Text = tostring(Settings.Name or 'Dashboard')
@@ -1234,7 +1289,7 @@ local function buildDashboardShell(Settings)
 	local caption = Instance.new('TextLabel')
 	caption.Name = 'NavigationCaption'
 	caption.BackgroundTransparency = 1
-	caption.Position = UDim2.fromOffset(18, 48)
+	caption.Position = UDim2.fromOffset(18, 70)
 	caption.Size = UDim2.new(1, -36, 0, 16)
 	caption.Font = Enum.Font.GothamMedium
 	caption.Text = 'NAVIGATION'
@@ -2526,7 +2581,13 @@ function RayfieldLibrary:CreateWindow(Settings)
 		cardGrid.Name = 'DashboardCardGrid'
 		cardGrid.SortOrder = Enum.SortOrder.LayoutOrder
 		cardGrid.CellPadding = UDim2.fromOffset(12, 12)
-		cardGrid.CellSize = UDim2.new(0.25, -12, 0, 132)
+		local function updateCardColumns()
+			local width = TabPage.AbsoluteSize.X
+			local columns = width < 560 and 1 or (width < 900 and 2 or 4)
+			cardGrid.CellSize = UDim2.new(1 / columns, -((columns - 1) * 12 / columns) - 2, 0, 132)
+		end
+		updateCardColumns()
+		TabPage:GetPropertyChangedSignal('AbsoluteSize'):Connect(updateCardColumns)
 		cardGrid.Parent = TabPage
 		local function styleDashboardCard(card)
 			if not card:IsA('Frame') or card.Name == 'Placeholder' then return end
@@ -2619,6 +2680,116 @@ function RayfieldLibrary:CreateWindow(Settings)
 
 		local Tab = {}
 
+		-- Right-click feature cards to open per-feature options.
+		local function attachFeatureContextMenu(card, featureSettings)
+			if not card or not card:IsA('GuiObject') then return end
+			local function openFeatureMenu(input)
+				if input.UserInputType ~= Enum.UserInputType.MouseButton2 then return end
+				local old = Main:FindFirstChild('FeatureContextMenu')
+				if old then old:Destroy() end
+				local menu = Instance.new('Frame')
+				menu.Name = 'FeatureContextMenu'
+				menu.Size = UDim2.fromOffset(248, 0)
+				menu.AutomaticSize = Enum.AutomaticSize.Y
+				menu.BackgroundColor3 = Color3.fromRGB(34, 33, 39)
+				menu.BorderSizePixel = 0
+				menu.ZIndex = 200
+				menu.Parent = Main
+				local pos = card.AbsolutePosition - Main.AbsolutePosition
+				menu.Position = UDim2.fromOffset(math.clamp(pos.X + 24, 8, math.max(8, Main.AbsoluteSize.X - 256)), math.clamp(pos.Y + 24, 8, math.max(8, Main.AbsoluteSize.Y - 180)))
+				local mc = Instance.new('UICorner'); mc.CornerRadius = UDim.new(0, 9); mc.Parent = menu
+				local ms = Instance.new('UIStroke'); ms.Color = Color3.fromRGB(75, 70, 88); ms.Transparency = 0.1; ms.Parent = menu
+				local pad = Instance.new('UIPadding'); pad.PaddingTop = UDim.new(0, 10); pad.PaddingBottom = UDim.new(0, 10); pad.PaddingLeft = UDim.new(0, 10); pad.PaddingRight = UDim.new(0, 10); pad.Parent = menu
+				local list = Instance.new('UIListLayout'); list.Padding = UDim.new(0, 6); list.SortOrder = Enum.SortOrder.LayoutOrder; list.Parent = menu
+				local title = Instance.new('TextLabel')
+				title.BackgroundTransparency = 1; title.Size = UDim2.new(1, 0, 0, 22)
+				title.Font = Enum.Font.GothamSemibold; title.TextSize = 13
+				title.TextXAlignment = Enum.TextXAlignment.Left; title.TextColor3 = Color3.fromRGB(245, 243, 249)
+				title.Text = tostring(featureSettings.Name or card.Name) .. '  ·  Options'
+				title.ZIndex = 201; title.Parent = menu
+				local options = featureSettings.Options
+				local function addAction(label, callback)
+					local b = Instance.new('TextButton'); b.Size = UDim2.new(1, 0, 0, 30)
+					b.BackgroundColor3 = Color3.fromRGB(48, 46, 55); b.BorderSizePixel = 0
+					b.Font = Enum.Font.Gotham; b.TextSize = 12; b.TextColor3 = Color3.fromRGB(224, 221, 232)
+					b.TextXAlignment = Enum.TextXAlignment.Left; b.Text = '  ' .. label; b.ZIndex = 201; b.Parent = menu
+					local bc = Instance.new('UICorner'); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+					b.MouseButton1Click:Connect(function() if callback then pcall(callback) end; if menu.Parent then menu:Destroy() end end)
+				end
+				if type(options) == 'table' and #options > 0 then
+					for _, option in ipairs(options) do
+						if type(option) == 'table' and option.Name then
+							local kind = string.lower(tostring(option.Type or 'button'))
+						if kind == 'toggle' then
+							local function redrawToggle(button)
+								button.Text = '  ' .. tostring(option.Name) .. ': ' .. (option.Value and 'ON' or 'OFF')
+							end
+							local b = Instance.new('TextButton'); b.Size = UDim2.new(1, 0, 0, 30)
+							b.BackgroundColor3 = Color3.fromRGB(48, 46, 55); b.BorderSizePixel = 0
+							b.Font = Enum.Font.Gotham; b.TextSize = 12; b.TextColor3 = Color3.fromRGB(224, 221, 232)
+							b.TextXAlignment = Enum.TextXAlignment.Left; b.ZIndex = 201; b.Parent = menu
+							local bc = Instance.new('UICorner'); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+							redrawToggle(b)
+							b.MouseButton1Click:Connect(function()
+								option.Value = not option.Value; redrawToggle(b)
+								if option.Callback then pcall(option.Callback, option.Value) end
+							end)
+						elseif kind == 'slider' then
+							local row = Instance.new('Frame'); row.Size = UDim2.new(1, 0, 0, 42)
+							row.BackgroundColor3 = Color3.fromRGB(48, 46, 55); row.BorderSizePixel = 0; row.ZIndex = 201; row.Parent = menu
+							local rc = Instance.new('UICorner'); rc.CornerRadius = UDim.new(0, 6); rc.Parent = row
+							local label = Instance.new('TextLabel'); label.BackgroundTransparency = 1; label.Position = UDim2.fromOffset(8, 0)
+							label.Size = UDim2.new(1, -64, 1, 0); label.Font = Enum.Font.Gotham; label.TextSize = 11
+							label.TextXAlignment = Enum.TextXAlignment.Left; label.TextColor3 = Color3.fromRGB(224, 221, 232); label.ZIndex = 202; label.Parent = row
+							local function redrawSlider() label.Text = tostring(option.Name) .. ': ' .. tostring(option.Value) end
+							redrawSlider()
+							local minus = Instance.new('TextButton'); minus.Text = '−'; minus.Size = UDim2.fromOffset(24, 26); minus.Position = UDim2.new(1, -56, 0.5, -13)
+							local plus = Instance.new('TextButton'); plus.Text = '+'; plus.Size = UDim2.fromOffset(24, 26); plus.Position = UDim2.new(1, -28, 0.5, -13)
+							for _, b in ipairs({minus, plus}) do b.BackgroundColor3 = Color3.fromRGB(70, 65, 82); b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 14; b.ZIndex = 202; b.Parent = row; local c = Instance.new('UICorner'); c.CornerRadius = UDim.new(0, 5); c.Parent = b end
+							local function change(delta)
+								local step = option.Step or 1
+								option.Value = math.clamp((tonumber(option.Value) or 0) + delta * step, option.Min or 0, option.Max or 100)
+								redrawSlider(); if option.Callback then pcall(option.Callback, option.Value) end
+							end
+							minus.MouseButton1Click:Connect(function() change(-1) end)
+							plus.MouseButton1Click:Connect(function() change(1) end)
+						elseif kind == 'dropdown' and type(option.Values) == 'table' and #option.Values > 0 then
+							local index = table.find(option.Values, option.Value) or 1
+						addAction(tostring(option.Name) .. ': ' .. tostring(option.Value or option.Values[index]), function()
+								index = index % #option.Values + 1; option.Value = option.Values[index]
+								if option.Callback then pcall(option.Callback, option.Value) end
+							end)
+						else
+							addAction(tostring(option.Name), option.Callback)
+						end
+						end
+					end
+				else
+					local desc = Instance.new('TextLabel')
+					desc.BackgroundTransparency = 1; desc.Size = UDim2.new(1, 0, 0, 34)
+					desc.Font = Enum.Font.Gotham; desc.TextSize = 11; desc.TextWrapped = true
+					desc.TextXAlignment = Enum.TextXAlignment.Left; desc.TextColor3 = Color3.fromRGB(155, 151, 165)
+					desc.Text = 'No extra options supplied for this feature. Add an Options table to its creation settings.'
+					desc.ZIndex = 201; desc.Parent = menu
+				end
+				addAction('Close', function() end)
+			end
+			card.Active = true
+			card.InputBegan:Connect(openFeatureMenu)
+			for _, child in ipairs(card:GetDescendants()) do
+				if child:IsA('GuiObject') then
+					child.Active = true
+					child.InputBegan:Connect(openFeatureMenu)
+				end
+			end
+			card.DescendantAdded:Connect(function(child)
+				if child:IsA('GuiObject') then
+					child.Active = true
+					child.InputBegan:Connect(openFeatureMenu)
+				end
+			end)
+		end
+
 		-- Button
 		function Tab:CreateButton(ButtonSettings)
 			local ButtonValue = {}
@@ -2629,6 +2800,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 			Button.Title.Text = ButtonSettings.Name
 			Button.Visible = true
 			Button.Parent = TabPage
+			attachFeatureContextMenu(Button, ButtonSettings)
 
 			Button.BackgroundTransparency = 1
 			Button.UIStroke.Transparency = 1
@@ -2705,6 +2877,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 			ColorPicker.Title.Text = ColorPickerSettings.Name
 			ColorPicker.Visible = true
 			ColorPicker.Parent = TabPage
+			attachFeatureContextMenu(ColorPicker, ColorPickerSettings)
 			ColorPicker.Size = UDim2.new(1, -10, 0, 45)
 			Background.Size = UDim2.new(0, 39, 0, 22)
 			Display.BackgroundTransparency = 0
@@ -3120,6 +3293,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 			Input.Title.Text = InputSettings.Name
 			Input.Visible = true
 			Input.Parent = TabPage
+			attachFeatureContextMenu(Input, InputSettings)
 
 			Input.BackgroundTransparency = 1
 			Input.UIStroke.Transparency = 1
@@ -3217,6 +3391,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 			Dropdown.Title.Text = DropdownSettings.Name
 			Dropdown.Visible = true
 			Dropdown.Parent = TabPage
+			attachFeatureContextMenu(Dropdown, DropdownSettings)
 
 			Dropdown.List.Visible = false
 			if DropdownSettings.CurrentOption then
@@ -3562,6 +3737,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 			Keybind.Title.Text = KeybindSettings.Name
 			Keybind.Visible = true
 			Keybind.Parent = TabPage
+			attachFeatureContextMenu(Keybind, KeybindSettings)
 
 			Keybind.BackgroundTransparency = 1
 			Keybind.UIStroke.Transparency = 1
@@ -3701,6 +3877,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 			Toggle.Title.Text = ToggleSettings.Name
 			Toggle.Visible = true
 			Toggle.Parent = TabPage
+			attachFeatureContextMenu(Toggle, ToggleSettings)
 
 			Toggle.BackgroundTransparency = 1
 			Toggle.UIStroke.Transparency = 1
@@ -3882,6 +4059,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 			Slider.Title.Text = SliderSettings.Name
 			Slider.Visible = true
 			Slider.Parent = TabPage
+			attachFeatureContextMenu(Slider, SliderSettings)
 
 			Slider.BackgroundTransparency = 1
 			Slider.UIStroke.Transparency = 1
