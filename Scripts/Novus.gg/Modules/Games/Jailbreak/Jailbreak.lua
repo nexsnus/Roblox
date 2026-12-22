@@ -680,18 +680,6 @@ end
 
 })
 
-VisualTab:CreateButton({
-Name = "FPS Boost",
-Callback = function()
-for _,v in pairs(workspace:GetDescendants()) do
-if v:IsA("BasePart") then
-v.Material = Enum.Material.SmoothPlastic
-v.Reflectance = 0
-end
-end
-end
-})
-
 -- WALL CHECK
 
 local function WallCheck(position,character)
