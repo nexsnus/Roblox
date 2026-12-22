@@ -89,6 +89,9 @@ elseif game.PlaceId == 79267089300389 then --MyWoodFarm
 elseif game.PlaceId == 77922212238973 then --MogToStealAnEgg
    repeat task.wait() until _G.Window
    loadstring(game:HttpGet("https://raw.githubusercontent.com/nexsnus/Roblox/refs/heads/main/Scripts/Novus.gg/Modules/Games/MogToStealAnEgg/MogToStealAnEgg.lua"))()
+elseif game.PlaceId == 606849621 then --Jailbreak
+   repeat task.wait() until _G.Window
+   loadstring(game:HttpGet("https://raw.githubusercontent.com/nexsnus/Roblox/refs/heads/main/Scripts/Novus.gg/Modules/Games/Jailbreak/Jailbreak.lua"))()    
 end
 
 repeat task.wait() until _G.Window
