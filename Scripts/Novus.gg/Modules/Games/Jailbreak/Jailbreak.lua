@@ -1,4 +1,4 @@
-local Window = local Window = _G.Window
+local Window = _G.Window
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
